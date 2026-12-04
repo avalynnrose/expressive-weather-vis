@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Thermostat
@@ -93,7 +94,9 @@ import dev.vis.weather.data.Updater
 import dev.vis.weather.data.ThemeMode
 import dev.vis.weather.data.WindUnit
 import dev.vis.weather.ui.components.ConnectedChoice
+import dev.vis.weather.ui.components.SettingsSlider
 import dev.vis.weather.ui.components.ShapeBadge
+import kotlin.math.roundToInt
 import dev.vis.weather.widget.AirWidgetReceiver
 import dev.vis.weather.widget.ClockWidgetReceiver
 import dev.vis.weather.widget.DailyWidgetReceiver
@@ -210,7 +213,7 @@ fun SettingsScreen(
 }
 
 @Composable
-fun WidgetsScreen(onBack: () -> Unit) {
+fun WidgetsScreen(settings: Settings, update: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val pinnable = Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
     val requestBackgroundLocation = rememberBackgroundLocationRequest()
@@ -227,6 +230,20 @@ fun WidgetsScreen(onBack: () -> Unit) {
                     stringResource(R.string.s_widgets_follow_location), stringResource(R.string.s_widgets_follow_location_desc),
                     Icons.Rounded.NearMe, MaterialShapes.Circle, 0, 1, background,
                 ) { on -> if (on) requestBackgroundLocation() else openAppDetails(context) }
+            }
+        }
+        item {
+            Group(stringResource(R.string.s_widgets_look), w) {
+                SettingsSlider(
+                    stringResource(R.string.s_widgets_opacity), "${(settings.widgetOpacity * 100).roundToInt()}%", 0, 1,
+                    settings.widgetOpacity, 0f..1f, steps = 19,
+                    icon = Icons.Rounded.Opacity, shape = MaterialShapes.Cookie7Sided,
+                    caption = stringResource(R.string.s_widgets_opacity_caption),
+                ) { v ->
+                    // 5% steps; only write when the step changes so a drag doesn't refresh widgets on every frame.
+                    val o = (v * 20).roundToInt() / 20f
+                    if (o != settings.widgetOpacity) update { it.copy(widgetOpacity = o) }
+                }
             }
         }
         item {

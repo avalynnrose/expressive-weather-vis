@@ -107,6 +107,8 @@ data class Settings(
     val cardStyle: CardStyle = CardStyle.FILLED,
     val monoIcons: Boolean = false,
     val appIcon: AppIcon = AppIcon.OLED,
+    /** Background opacity of the home-screen weather widgets (0–1; 1 = fully opaque). Shape widgets have their own. */
+    val widgetOpacity: Float = 1.0f,
     // Weather effects
     val animations: Boolean = true,
     val pauseOnBatterySaver: Boolean = true,

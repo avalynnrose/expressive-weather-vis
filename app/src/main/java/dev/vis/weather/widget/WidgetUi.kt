@@ -1,6 +1,8 @@
 package dev.vis.weather.widget
 
 import android.content.Context
+import android.content.res.Configuration
+import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -118,6 +120,9 @@ abstract class WeatherWidget(private val previewSize: DpSize = PreviewSizes.SMAL
     /** False for widgets that draw their own floating panes instead of one rounded card. */
     open val framed: Boolean = true
 
+    /** The app-wide widget opacity applies to this family; the Data tile keeps its opaque look. */
+    private val translucent: Boolean get() = this !is DataTileWidget
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         if (WidgetRepo.model(context, null)?.forecast == null) WidgetRefreshWorker.runNow(context)
         provideContent {
@@ -126,7 +131,8 @@ abstract class WeatherWidget(private val previewSize: DpSize = PreviewSizes.SMAL
             val stamp = st[WidgetKeys.STAMP] ?: 0L
             val model = remember(pinned, stamp) { WidgetRepo.model(context, pinned) }
             val busy = st[WidgetKeys.BUSY] == true
-            WidgetTheme(model?.settings ?: Prefs(context).settings.value) {
+            val settings = model?.settings ?: Prefs(context).settings.value
+            WidgetTheme(settings, if (translucent) settings.widgetOpacity else 1f) {
                 val f = model?.forecast
                 when {
                     model == null -> Empty(context.getString(R.string.w_pick_location), actionStartActivity(WidgetLinks.open(context, null)))
@@ -140,7 +146,7 @@ abstract class WeatherWidget(private val previewSize: DpSize = PreviewSizes.SMAL
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         provideContent {
             val model = WidgetPreview.model()
-            WidgetTheme(model.settings) { Body { Content(WData(model, model.forecast!!, false, 0, 0)) } }
+            WidgetTheme(model.settings, if (translucent) model.settings.widgetOpacity else 1f) { Body { Content(WData(model, model.forecast!!, false, 0, 0)) } }
         }
     }
 
@@ -162,22 +168,39 @@ val LocalPalette = staticCompositionLocalOf {
     WidgetPalette(ColorProvider(R.color.widget_bg), ColorProvider(R.color.widget_tile))
 }
 
+/**
+ * [opacity] fades only the palette's card and tile backgrounds (1 = fully opaque, today's look);
+ * text, icons and other foreground colours stay opaque.
+ */
 @Composable
-fun WidgetTheme(settings: Settings, content: @Composable () -> Unit) {
+fun WidgetTheme(settings: Settings, opacity: Float = 1f, content: @Composable () -> Unit) {
     // Widgets follow the wallpaper unless the app uses a custom colour.
     val dynamic = settings.colorSource != ColorSource.CUSTOM && Build.VERSION.SDK_INT >= 31
     val oled = settings.oled
-    val palette = remember(dynamic, oled) {
+    val alpha = opacity.coerceIn(0f, 1f)
+    val context = LocalContext.current
+    val palette = remember(dynamic, oled, alpha) {
         if (dynamic) {
-            // Resource colours resolve on the launcher, so they follow wallpaper and dark-mode changes live.
-            WidgetPalette(
-                ColorProvider(if (oled) R.color.widget_bg_oled else R.color.widget_bg),
-                ColorProvider(if (oled) R.color.widget_tile_oled else R.color.widget_tile),
-            )
+            val bgRes = if (oled) R.color.widget_bg_oled else R.color.widget_bg
+            val tileRes = if (oled) R.color.widget_tile_oled else R.color.widget_tile
+            if (alpha >= 1f) {
+                // Resource colours resolve on the launcher, so they follow wallpaper and dark-mode changes live.
+                WidgetPalette(ColorProvider(bgRes), ColorProvider(tileRes))
+            } else {
+                // Translucent: resolve the same resources for both light and dark so alpha can be applied while
+                // keeping the day/night switch. Wallpaper colour changes show up on the next widget update.
+                WidgetPalette(
+                    DayNight(day = context.widgetColor(bgRes, night = false).faded(alpha), night = context.widgetColor(bgRes, night = true).faded(alpha)),
+                    DayNight(day = context.widgetColor(tileRes, night = false).faded(alpha), night = context.widgetColor(tileRes, night = true).faded(alpha)),
+                )
+            }
         } else {
             WidgetPalette(
-                DayNight(day = LightScheme.surfaceBright, night = if (oled) Color.Black else DarkScheme.surfaceContainer),
-                DayNight(day = LightScheme.surfaceContainerHigh, night = if (oled) DarkScheme.surfaceContainerHigh else DarkScheme.surfaceContainerHighest),
+                DayNight(day = LightScheme.surfaceBright.faded(alpha), night = (if (oled) Color.Black else DarkScheme.surfaceContainer).faded(alpha)),
+                DayNight(
+                    day = LightScheme.surfaceContainerHigh.faded(alpha),
+                    night = (if (oled) DarkScheme.surfaceContainerHigh else DarkScheme.surfaceContainerHighest).faded(alpha),
+                ),
             )
         }
     }
@@ -185,6 +208,17 @@ fun WidgetTheme(settings: Settings, content: @Composable () -> Unit) {
         if (dynamic) GlanceTheme(content = content)
         else GlanceTheme(colors = ColorProviders(light = LightScheme, dark = DarkScheme), content = content)
     }
+}
+
+/** Scales a colour's alpha by [opacity] (1 leaves it unchanged). */
+private fun Color.faded(opacity: Float): Color = if (opacity >= 1f) this else copy(alpha = alpha * opacity)
+
+/** A colour resource resolved in light or dark mode, so both day/night variants can be read in one place. */
+private fun Context.widgetColor(@ColorRes id: Int, night: Boolean): Color {
+    val config = Configuration(resources.configuration)
+    config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+        (if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+    return Color(createConfigurationContext(config).getColor(id))
 }
 
 /** The widget card: rounded like the launcher's other widgets. */

@@ -310,7 +310,7 @@ fun WeatherApp(vm: WeatherViewModel) {
                             Screen.LAYOUT -> LayoutScreen(settings, vm::updateSettings, onBack = ::pop)
                             Screen.UNITS -> UnitsScreen(settings, vm::updateSettings, onBack = ::pop)
                             Screen.APP_ICON -> AppIconScreen(settings, vm::updateSettings, onBack = ::pop)
-                            Screen.WIDGETS -> WidgetsScreen(onBack = ::pop)
+                            Screen.WIDGETS -> WidgetsScreen(settings, vm::updateSettings, onBack = ::pop)
                             Screen.STATS -> StatsScreen(settings, onBack = ::pop)
                             Screen.GAME -> dev.vis.weather.ui.game.DropDashScreen(onExit = ::pop)
                             Screen.DATA -> DataScreen(settings, vm::updateSettings, onBack = { pop(); vm.refresh() })

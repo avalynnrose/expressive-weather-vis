@@ -51,6 +51,7 @@ class Prefs(context: Context) {
             cardStyle = enumOf("card_style", d.cardStyle),
             monoIcons = sp.getBoolean("mono_icons", d.monoIcons),
             appIcon = enumOf("app_icon", d.appIcon),
+            widgetOpacity = sp.getFloat("widget_opacity", d.widgetOpacity).coerceIn(0f, 1f),
             animations = sp.getBoolean("animations", d.animations),
             pauseOnBatterySaver = sp.getBoolean("pause_battery_saver", d.pauseOnBatterySaver),
             haptics = sp.getBoolean("haptics", d.haptics),
@@ -106,6 +107,7 @@ class Prefs(context: Context) {
             putString("card_style", s.cardStyle.name)
             putBoolean("mono_icons", s.monoIcons)
             putString("app_icon", s.appIcon.name)
+            putFloat("widget_opacity", s.widgetOpacity)
             putBoolean("animations", s.animations)
             putBoolean("pause_battery_saver", s.pauseOnBatterySaver)
             putBoolean("haptics", s.haptics)
