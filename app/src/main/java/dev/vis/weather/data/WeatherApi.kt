@@ -369,7 +369,7 @@ object WeatherApi {
         return Observations.correct(base, obs)
     }
 
-    private fun parseAir(json: String): AirQuality? = try {
+    internal fun parseAir(json: String): AirQuality? = try {
         val c = JSONObject(json).getJSONObject("current")
         val pollen = listOf(
             L.s(R.string.d_pollen_alder) to "alder_pollen",

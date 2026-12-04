@@ -4,9 +4,16 @@ package dev.vis.weather.ui
 
 import androidx.compose.ui.res.stringResource
 import dev.vis.weather.R
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.Map
@@ -21,18 +28,32 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import dev.vis.weather.data.ForecastModels
 import dev.vis.weather.data.Observations
 import dev.vis.weather.data.Settings
+import dev.vis.weather.data.TempestApi
 import dev.vis.weather.data.Updater
 import dev.vis.weather.ui.components.SettingsAction
 import dev.vis.weather.ui.components.SettingsGroup
@@ -56,6 +77,7 @@ fun DataScreen(settings: Settings, update: ((Settings) -> Settings) -> Unit, onB
     val uri = LocalUriHandler.current
     val open: (String) -> Unit = { runCatching { uri.openUri(it) } }
     val selected = ForecastModels.byId(settings.forecastModel)
+    var editing by rememberSaveable { mutableStateOf<PwsField?>(null) }
 
     SubScreen(stringResource(R.string.s_data_title), onBack) { w ->
         item(key = "intro") {
@@ -112,6 +134,49 @@ fun DataScreen(settings: Settings, update: ((Settings) -> Settings) -> Unit, onB
             }
         }
 
+        item(key = "pws") {
+            val radius = TempestApi.RADIUS_KM.toInt()
+            val notSet = stringResource(R.string.s_data_value_not_set)
+            val hidden = stringResource(R.string.s_data_value_hidden)
+            val optional = stringResource(R.string.s_data_airgradient_location_sub)
+            SettingsGroup(stringResource(R.string.s_data_group_pws), w) {
+                SettingsSwitch(
+                    stringResource(R.string.s_data_tempest),
+                    stringResource(R.string.s_data_tempest_sub, radius),
+                    Icons.Rounded.Sensors, MaterialShapes.Cookie6Sided, 0, 6, settings.tempestEnabled,
+                ) { v -> update { it.copy(tempestEnabled = v) } }
+                SettingsAction(
+                    title = stringResource(R.string.s_data_tempest_token),
+                    subtitle = if (settings.tempestToken.isBlank()) notSet else hidden,
+                    icon = Icons.Rounded.Key, shape = MaterialShapes.Pill, index = 1, count = 6,
+                    onClick = { editing = PwsField.TEMPEST_TOKEN },
+                )
+                SettingsAction(
+                    title = stringResource(R.string.s_data_tempest_station),
+                    subtitle = settings.tempestStationId.ifBlank { notSet },
+                    icon = Icons.Rounded.Tag, shape = MaterialShapes.Gem, index = 2, count = 6,
+                    onClick = { editing = PwsField.TEMPEST_STATION },
+                )
+                SettingsSwitch(
+                    stringResource(R.string.s_data_airgradient),
+                    stringResource(R.string.s_data_airgradient_sub, radius),
+                    Icons.Rounded.Air, MaterialShapes.Flower, 3, 6, settings.airGradientEnabled,
+                ) { v -> update { it.copy(airGradientEnabled = v) } }
+                SettingsAction(
+                    title = stringResource(R.string.s_data_airgradient_token),
+                    subtitle = if (settings.airGradientToken.isBlank()) notSet else hidden,
+                    icon = Icons.Rounded.Key, shape = MaterialShapes.Pill, index = 4, count = 6,
+                    onClick = { editing = PwsField.AIRGRADIENT_TOKEN },
+                )
+                SettingsAction(
+                    title = stringResource(R.string.s_data_airgradient_location),
+                    subtitle = settings.airGradientLocationId.ifBlank { optional },
+                    icon = Icons.Rounded.Tag, shape = MaterialShapes.Gem, index = 5, count = 6,
+                    onClick = { editing = PwsField.AIRGRADIENT_LOCATION },
+                )
+            }
+        }
+
         item(key = "sources") {
             val sources = buildList {
                 add(Source("Open-Meteo", stringResource(R.string.s_src_openmeteo_use), "CC BY 4.0", "https://open-meteo.com", Icons.Rounded.Cloud, MaterialShapes.Cookie6Sided))
@@ -159,6 +224,64 @@ fun DataScreen(settings: Settings, update: ((Settings) -> Settings) -> Unit, onB
             }
         }
     }
+
+    editing?.let { field ->
+        val title = stringResource(
+            when (field) {
+                PwsField.TEMPEST_TOKEN -> R.string.s_data_tempest_token
+                PwsField.TEMPEST_STATION -> R.string.s_data_tempest_station
+                PwsField.AIRGRADIENT_TOKEN -> R.string.s_data_airgradient_token
+                PwsField.AIRGRADIENT_LOCATION -> R.string.s_data_airgradient_location
+            }
+        )
+        val initial = when (field) {
+            PwsField.TEMPEST_TOKEN -> settings.tempestToken
+            PwsField.TEMPEST_STATION -> settings.tempestStationId
+            PwsField.AIRGRADIENT_TOKEN -> settings.airGradientToken
+            PwsField.AIRGRADIENT_LOCATION -> settings.airGradientLocationId
+        }
+        PwsTextDialog(title, initial, secret = field.secret, onDismiss = { editing = null }) { v ->
+            update {
+                when (field) {
+                    PwsField.TEMPEST_TOKEN -> it.copy(tempestToken = v)
+                    PwsField.TEMPEST_STATION -> it.copy(tempestStationId = v)
+                    PwsField.AIRGRADIENT_TOKEN -> it.copy(airGradientToken = v)
+                    PwsField.AIRGRADIENT_LOCATION -> it.copy(airGradientLocationId = v)
+                }
+            }
+            editing = null
+        }
+    }
+}
+
+/** Text settings of the personal weather station group; tokens are masked. */
+private enum class PwsField(val secret: Boolean) {
+    TEMPEST_TOKEN(true),
+    TEMPEST_STATION(false),
+    AIRGRADIENT_TOKEN(true),
+    AIRGRADIENT_LOCATION(false),
+}
+
+@Composable
+private fun PwsTextDialog(title: String, initial: String, secret: Boolean, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { onSave(text.trim()) }) { Text(stringResource(R.string.s_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.s_cancel)) } },
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else KeyboardType.Number),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    )
 }
 
 private val SHAPES = listOf(

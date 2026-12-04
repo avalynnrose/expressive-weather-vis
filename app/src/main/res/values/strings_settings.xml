@@ -287,6 +287,22 @@
     <string name="s_data_local_correction_sub">Compares the forecast with the nearest airport weather station (METAR, within %1$d km) and nudges the next 6 hours toward what\'s actually measured. Privacy: only a rough area around you (a ~70 km box, rounded) is sent to NOAA\'s aviationweather.gov — never your exact location.</string>
     <string name="s_data_show_source">Show data source</string>
     <string name="s_data_show_source_sub">Show which model and station were used at the bottom of the forecast.</string>
+    <!-- Settings > Data > Personal weather station (fork feature; other locales fall back to English) -->
+    <string name="s_data_group_pws">Personal weather station</string>
+    <string name="s_data_tempest">Tempest forecast at home</string>
+    <!-- %1$d = radius in km -->
+    <string name="s_data_tempest_sub">Use your WeatherFlow Tempest station\'s forecast for places within %1$d km of it. Falls back to Open-Meteo if Tempest can\'t be reached.</string>
+    <string name="s_data_tempest_token">Tempest access token</string>
+    <string name="s_data_tempest_station">Tempest station ID</string>
+    <string name="s_data_airgradient">AirGradient air quality</string>
+    <!-- %1$d = radius in km -->
+    <string name="s_data_airgradient_sub">Use your AirGradient sensor\'s PM2.5 and PM10 for places within %1$d km of your Tempest station. It can only raise the US AQI; other pollutants still come from Open-Meteo.</string>
+    <string name="s_data_airgradient_token">AirGradient API token</string>
+    <string name="s_data_airgradient_location">AirGradient location ID</string>
+    <string name="s_data_airgradient_location_sub">Optional with a single location</string>
+    <string name="s_data_value_not_set">Not set</string>
+    <string name="s_data_value_hidden">Set (hidden)</string>
+    <string name="s_save">Save</string>
     <string name="s_data_group_sources">Data sources</string>
     <!-- Data sources list: what each provider is used for, and its licence -->
     <string name="s_src_openmeteo_use">Forecasts, air quality (Copernicus CAMS), marine and place search</string>

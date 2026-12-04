@@ -2,6 +2,7 @@ package dev.vis.weather.data
 
 import android.content.Context
 import dev.vis.weather.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -51,6 +52,20 @@ object ForecastRepo {
     suspend fun fetch(context: Context, place: Place): Forecast {
         val prefs = Prefs(context)
         val settings = prefs.settings.value
+        val station = homeStation(context, prefs, settings)
+        val nearHome = station != null &&
+            Observations.distanceKm(station.lat, station.lon, place.lat, place.lon) <= TempestApi.RADIUS_KM
+
+        // Personal weather station near home: Tempest replaces Open-Meteo weather (not air). Not written to the
+        // disk cache, which stays Open-Meteo-shaped; any failure falls through to the normal pipeline below.
+        if (nearHome && station != null && settings.tempestEnabled) {
+            fetchTempest(settings, place, station)?.let { f ->
+                val out = withAirGradient(settings, f, nearHome)
+                memory[place.key] = out
+                return out
+            }
+        }
+
         val (fJson, aJson, extras) = coroutineScope {
             val f = async { WeatherApi.forecastJson(place.lat, place.lon, settings.forecastModel) }
             val a = async { WeatherApi.airJson(place.lat, place.lon) }
@@ -64,8 +79,67 @@ object ForecastRepo {
             WeatherApi.parse(fJson, aJson, now, marine, Observations.nearest(metar, place.lat, place.lon))
         }
         withContext(Dispatchers.IO) { prefs.saveCache(place.key, fJson, aJson, now, marine, metar) }
-        memory[place.key] = forecast
-        return forecast
+        val out = withAirGradient(settings, forecast, nearHome)
+        memory[place.key] = out
+        return out
+    }
+
+    /**
+     * Tempest station location when Tempest or AirGradient is enabled and the token and station ID are set.
+     * Looked up once per station ID and kept in [Prefs]; null when it can't be obtained.
+     */
+    private suspend fun homeStation(context: Context, prefs: Prefs, settings: Settings): TempestApi.Station? {
+        if (!settings.tempestEnabled && !settings.airGradientEnabled) return null
+        val token = settings.tempestToken.trim()
+        val id = settings.tempestStationId.trim()
+        if (token.isEmpty() || id.isEmpty()) return null
+        return try {
+            val lat = prefs.tempestStationLat
+            val lon = prefs.tempestStationLon
+            if (lat.isFinite() && lon.isFinite()) return TempestApi.Station(lat, lon, prefs.tempestStationElevation)
+            val s = TempestApi.station(token, id) ?: return null
+            // Only keep it if the station ID wasn't changed while we were looking it up.
+            if (Prefs(context).settings.value.tempestStationId.trim() == id) {
+                withContext(Dispatchers.IO) {
+                    prefs.tempestStationLat = s.lat
+                    prefs.tempestStationLon = s.lon
+                    prefs.tempestStationElevation = s.elevation
+                }
+            }
+            s
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TempestApi.logFailure("Station location", e)
+            null
+        }
+    }
+
+    /** Tempest forecast + Open-Meteo air, or null on any failure (logged without the token). */
+    private suspend fun fetchTempest(settings: Settings, place: Place, station: TempestApi.Station): Forecast? = try {
+        val (tJson, aJson) = coroutineScope {
+            val t = async { TempestApi.forecastJson(settings.tempestToken, settings.tempestStationId) }
+            val a = async { WeatherApi.airJson(place.lat, place.lon) }
+            t.await() to a.await()
+        }
+        val now = System.currentTimeMillis()
+        withContext(Dispatchers.Default) {
+            TempestApi.parse(tJson, station, aJson?.let { WeatherApi.parseAir(it) }, now)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        TempestApi.logFailure("Tempest forecast", e)
+        null
+    }
+
+    /** Applies the AirGradient PM override near home; returns [f] unchanged when off or on any failure. */
+    private suspend fun withAirGradient(settings: Settings, f: Forecast, nearHome: Boolean): Forecast {
+        if (!nearHome || !settings.airGradientEnabled) return f
+        val token = settings.airGradientToken.trim()
+        if (token.isEmpty()) return f
+        val pm = AirGradient.current(token, settings.airGradientLocationId) ?: return f
+        return f.copy(air = AirGradient.applyTo(f.air, pm))
     }
 
     /** Forget in-memory copies (e.g. after the forecast model changed). */

@@ -134,6 +134,16 @@ data class Settings(
     /** Nudge the next hours toward the nearest live station observation (METAR). */
     val localCorrection: Boolean = true,
     val showDataSource: Boolean = false,
+    // Personal weather station (all off by default; any failure falls back to Open-Meteo)
+    /** Use the WeatherFlow Tempest forecast for places within 50 km of the station. */
+    val tempestEnabled: Boolean = false,
+    val tempestToken: String = "",
+    val tempestStationId: String = "",
+    /** Override PM2.5/PM10 (and raise US AQI) from an AirGradient sensor near the Tempest station. */
+    val airGradientEnabled: Boolean = false,
+    val airGradientToken: String = "",
+    /** Optional; with one location on the account it can stay blank. */
+    val airGradientLocationId: String = "",
     // Misc
     val autoUpdate: Boolean = true,
 ) {

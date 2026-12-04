@@ -28,7 +28,8 @@ data class Release(val version: String, val notes: String, val apkUrl: String, v
  * Android only accepts it if it is signed with the same key as the installed app.
  */
 object Updater {
-    const val REPO = "visiuun/expressive-weather"
+    /** This fork's releases (upstream: visiuun/expressive-weather), so it never offers upstream builds as updates. */
+    const val REPO = "avalynnrose/expressive-weather-vis"
     const val REPO_URL = "https://github.com/$REPO"
 
     val currentVersion: String get() = BuildConfig.VERSION_NAME

@@ -137,7 +137,12 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSettings(t: (Settings) -> Settings) {
         val before = settings.value
         prefs.updateSettings(t)
-        if (settings.value.forecastModel != before.forecastModel || settings.value.localCorrection != before.localCorrection) {
+        if (settings.value.forecastModel != before.forecastModel || settings.value.localCorrection != before.localCorrection ||
+            settings.value.tempestEnabled != before.tempestEnabled || settings.value.tempestToken != before.tempestToken ||
+            settings.value.tempestStationId != before.tempestStationId ||
+            settings.value.airGradientEnabled != before.airGradientEnabled || settings.value.airGradientToken != before.airGradientToken ||
+            settings.value.airGradientLocationId != before.airGradientLocationId
+        ) {
             dev.vis.weather.data.ForecastRepo.clearMemory()
             refresh()
         }

@@ -70,6 +70,12 @@ class Prefs(context: Context) {
             forecastModel = sp.getString("forecast_model", d.forecastModel) ?: d.forecastModel,
             localCorrection = sp.getBoolean("local_correction", d.localCorrection),
             showDataSource = sp.getBoolean("show_source", d.showDataSource),
+            tempestEnabled = sp.getBoolean("tempest_enabled", d.tempestEnabled),
+            tempestToken = sp.getString("tempest_token", d.tempestToken) ?: d.tempestToken,
+            tempestStationId = sp.getString("tempest_station_id", d.tempestStationId) ?: d.tempestStationId,
+            airGradientEnabled = sp.getBoolean("airgradient_enabled", d.airGradientEnabled),
+            airGradientToken = sp.getString("airgradient_token", d.airGradientToken) ?: d.airGradientToken,
+            airGradientLocationId = sp.getString("airgradient_location_id", d.airGradientLocationId) ?: d.airGradientLocationId,
             autoUpdate = sp.getBoolean("auto_update", d.autoUpdate),
         )
     }
@@ -77,7 +83,14 @@ class Prefs(context: Context) {
     fun updateSettings(transform: (Settings) -> Settings) {
         val s = transform(_settings.value)
         _settings.value = s
+        // Cached station coordinates belong to one station; forget them when the ID changes.
+        val stationChanged = sp.getString("tempest_station_id", "").orEmpty() != s.tempestStationId
         sp.edit {
+            if (stationChanged) {
+                remove("tempest_station_lat")
+                remove("tempest_station_lon")
+                remove("tempest_station_elevation")
+            }
             putString("theme", s.theme.name)
             putBoolean("oled", s.oled)
             putString("color_source", s.colorSource.name)
@@ -112,9 +125,36 @@ class Prefs(context: Context) {
             putString("forecast_model", s.forecastModel)
             putBoolean("local_correction", s.localCorrection)
             putBoolean("show_source", s.showDataSource)
+            putBoolean("tempest_enabled", s.tempestEnabled)
+            putString("tempest_token", s.tempestToken)
+            putString("tempest_station_id", s.tempestStationId)
+            putBoolean("airgradient_enabled", s.airGradientEnabled)
+            putString("airgradient_token", s.airGradientToken)
+            putString("airgradient_location_id", s.airGradientLocationId)
             putBoolean("auto_update", s.autoUpdate)
         }
     }
+
+    // ---- Tempest station location (fetched once per station ID; NaN = unknown)
+
+    private fun getDouble(key: String): Double =
+        if (sp.contains(key)) Double.fromBits(sp.getLong(key, 0L)) else Double.NaN
+
+    private fun putDouble(key: String, value: Double) = sp.edit {
+        if (value.isNaN()) remove(key) else putLong(key, value.toRawBits())
+    }
+
+    var tempestStationLat: Double
+        get() = getDouble("tempest_station_lat")
+        set(value) = putDouble("tempest_station_lat", value)
+
+    var tempestStationLon: Double
+        get() = getDouble("tempest_station_lon")
+        set(value) = putDouble("tempest_station_lon", value)
+
+    var tempestStationElevation: Double
+        get() = getDouble("tempest_station_elevation")
+        set(value) = putDouble("tempest_station_elevation", value)
 
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0L)
