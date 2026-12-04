@@ -10,6 +10,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.os.SystemClock
@@ -218,6 +227,7 @@ fun WidgetsScreen(settings: Settings, update: ((Settings) -> Settings) -> Unit, 
     val pinnable = Build.VERSION.SDK_INT >= 26 && AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
     val requestBackgroundLocation = rememberBackgroundLocationRequest()
     var background by remember { mutableStateOf(LocationProvider.hasBackground(context)) }
+    var editingHaPath by remember { mutableStateOf(false) }
     // The grant usually happens on the system settings page, so re-check whenever we come back.
     LifecycleResumeEffect(Unit) {
         background = LocationProvider.hasBackground(context)
@@ -247,6 +257,19 @@ fun WidgetsScreen(settings: Settings, update: ((Settings) -> Settings) -> Unit, 
             }
         }
         item {
+            val notSet = stringResource(R.string.s_data_value_not_set)
+            Group(stringResource(R.string.s_widgets_now_tap), w) {
+                SwitchItem(
+                    stringResource(R.string.s_widgets_now_ha), stringResource(R.string.s_widgets_now_ha_desc),
+                    Icons.Rounded.Home, MaterialShapes.Cookie9Sided, 0, 2, settings.nowWidgetOpensHa,
+                ) { v -> update { it.copy(nowWidgetOpensHa = v) } }
+                ActionItem(
+                    stringResource(R.string.s_widgets_now_ha_path), settings.nowWidgetHaPath.ifBlank { notSet },
+                    Icons.Rounded.Link, MaterialShapes.Pill, 1, 2,
+                ) { editingHaPath = true }
+            }
+        }
+        item {
             Group(stringResource(if (pinnable) R.string.s_widgets_tap_to_add else R.string.s_widgets_add_from_picker), w) {
                 pinnableWidgets.forEachIndexed { i, (titleRes, receiver) ->
                     ActionItem(stringResource(titleRes), widgetDescriptions[titleRes]?.let { stringResource(it) }, Icons.Rounded.Widgets, widgetShapes[i % widgetShapes.size], i, pinnableWidgets.size) {
@@ -262,6 +285,41 @@ fun WidgetsScreen(settings: Settings, update: ((Settings) -> Settings) -> Unit, 
             )
         }
     }
+    if (editingHaPath) {
+        HaPathDialog(settings.nowWidgetHaPath, onDismiss = { editingHaPath = false }) { v ->
+            update { it.copy(nowWidgetHaPath = v) }
+            editingHaPath = false
+        }
+    }
+}
+
+/** Edits the Home Assistant dashboard path opened by the Now widget (same layout as the Data screen's text dialogs). */
+@Composable
+private fun HaPathDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { onSave(text.trim()) }) { Text(stringResource(R.string.s_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.s_cancel)) } },
+        title = { Text(stringResource(R.string.s_widgets_now_ha_path)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.s_widgets_now_ha_path_hint),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+    )
 }
 
 /**

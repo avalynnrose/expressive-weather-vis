@@ -242,4 +242,19 @@ object WidgetLinks {
                 if (metric != null) putExtra(EXTRA_METRIC, metric)
                 if (day >= 0) putExtra(EXTRA_DAY, day)
             }
+
+    const val HA_PACKAGE = "io.homeassistant.companion.android"
+
+    /**
+     * Home Assistant's deep link to the dashboard at [path] (navigate path only, e.g. "weather-dash"),
+     * or null when the path is blank or the Home Assistant app isn't installed — callers then open this app.
+     */
+    fun homeAssistant(context: Context, path: String): Intent? = runCatching {
+        val p = path.trim().trim('/')
+        val installed = context.packageManager.getLaunchIntentForPackage(HA_PACKAGE) != null
+        if (p.isEmpty() || !installed) null
+        else Intent(Intent.ACTION_VIEW, "homeassistant://navigate/$p".toUri())
+            .setPackage(HA_PACKAGE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }.getOrNull()
 }

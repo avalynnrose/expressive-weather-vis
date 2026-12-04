@@ -109,6 +109,10 @@ data class Settings(
     val appIcon: AppIcon = AppIcon.OLED,
     /** Background opacity of the home-screen weather widgets (0–1; 1 = fully opaque). Shape widgets have their own. */
     val widgetOpacity: Float = 1.0f,
+    /** Tapping the Now widget opens the Home Assistant app's [nowWidgetHaPath] dashboard instead of this app. */
+    val nowWidgetOpensHa: Boolean = false,
+    /** Home Assistant navigate path only (no scheme/host), e.g. "weather-dash". */
+    val nowWidgetHaPath: String = "weather-dash",
     // Weather effects
     val animations: Boolean = true,
     val pauseOnBatterySaver: Boolean = true,

@@ -422,6 +422,16 @@ fun PlaceLabel(d: WData, size: TextUnit = 14.sp, modifier: GlanceModifier = Glan
 fun openApp(d: WData, metric: String? = null, day: Int = -1): Action =
     actionStartActivity(WidgetLinks.open(LocalContext.current, d.key, metric, day))
 
+/**
+ * The Now widget's main tap: the Home Assistant dashboard when that setting is on, the path isn't blank and
+ * the HA app is installed (checked at render time); otherwise the same as [openApp].
+ */
+@Composable
+fun openNow(d: WData): Action {
+    val ha = if (d.s.nowWidgetOpensHa) WidgetLinks.homeAssistant(LocalContext.current, d.s.nowWidgetHaPath) else null
+    return if (ha != null) actionStartActivity(ha) else openApp(d)
+}
+
 // ---- forecast pieces
 
 /** One hour as a tall pill tile: time, icon, chunky temperature, rain chance. */

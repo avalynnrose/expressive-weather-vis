@@ -52,6 +52,8 @@ class Prefs(context: Context) {
             monoIcons = sp.getBoolean("mono_icons", d.monoIcons),
             appIcon = enumOf("app_icon", d.appIcon),
             widgetOpacity = sp.getFloat("widget_opacity", d.widgetOpacity).coerceIn(0f, 1f),
+            nowWidgetOpensHa = sp.getBoolean("now_widget_ha", d.nowWidgetOpensHa),
+            nowWidgetHaPath = sp.getString("now_widget_ha_path", d.nowWidgetHaPath) ?: d.nowWidgetHaPath,
             animations = sp.getBoolean("animations", d.animations),
             pauseOnBatterySaver = sp.getBoolean("pause_battery_saver", d.pauseOnBatterySaver),
             haptics = sp.getBoolean("haptics", d.haptics),
@@ -108,6 +110,8 @@ class Prefs(context: Context) {
             putBoolean("mono_icons", s.monoIcons)
             putString("app_icon", s.appIcon.name)
             putFloat("widget_opacity", s.widgetOpacity)
+            putBoolean("now_widget_ha", s.nowWidgetOpensHa)
+            putString("now_widget_ha_path", s.nowWidgetHaPath)
             putBoolean("animations", s.animations)
             putBoolean("pause_battery_saver", s.pauseOnBatterySaver)
             putBoolean("haptics", s.haptics)

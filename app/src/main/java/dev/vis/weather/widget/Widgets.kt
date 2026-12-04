@@ -73,7 +73,8 @@ class NowWidget : WeatherWidget() {
     @Composable
     override fun Content(d: WData) {
         val size = LocalSize.current
-        val open = openApp(d)
+        // Main tap only; hour tiles keep opening the app and the place label keeps switching places.
+        val open = openNow(d)
         when {
             size.height < 100.dp -> Slim(d, size.width, size.height)
             size.width >= 250.dp && size.height >= 170.dp -> Column(GlanceModifier.fillMaxSize()) {
@@ -125,7 +126,7 @@ class NowWidget : WeatherWidget() {
     /** 1-row pill: icon, temperature, condition and place. */
     @Composable
     private fun Slim(d: WData, w: Dp, h: Dp) {
-        Row(GlanceModifier.fillMaxSize().clickable(openApp(d)), verticalAlignment = Alignment.CenterVertically) {
+        Row(GlanceModifier.fillMaxSize().clickable(openNow(d)), verticalAlignment = Alignment.CenterVertically) {
             WIcon(d.code, d.isDay, min(h - 16.dp, 44.dp), d.s.monoIcons)
             Spacer(GlanceModifier.width(8.dp))
             Num(d.fmt.temp(d.temp), min(h * 0.6f, 40.dp))

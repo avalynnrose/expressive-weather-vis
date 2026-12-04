@@ -67,6 +67,12 @@
     <string name="s_widgets_look">Look</string>
     <string name="s_widgets_opacity">Background opacity</string>
     <string name="s_widgets_opacity_caption">Lower it to let your wallpaper show through the weather widgets. Shape widgets have their own setting.</string>
+    <!-- Settings > Widgets > Now widget tap (fork feature; other locales fall back to English) -->
+    <string name="s_widgets_now_tap">Now widget tap</string>
+    <string name="s_widgets_now_ha">Now widget opens Home Assistant</string>
+    <string name="s_widgets_now_ha_desc">Tapping the Now widget opens your Home Assistant dashboard instead of this app. Opens the app as usual if Home Assistant isn\'t installed or no path is set.</string>
+    <string name="s_widgets_now_ha_path">Home Assistant dashboard path</string>
+    <string name="s_widgets_now_ha_path_hint">Just the path, like weather-dash. Opens homeassistant://navigate/ followed by this path.</string>
     <string name="s_widgets_hint">Touch and hold a widget, then drag its handles to resize it. Tap the place name on a widget to switch it to your next saved place.</string>
     <!-- Widget name: current conditions -->
     <string name="s_widget_now">Now</string>
