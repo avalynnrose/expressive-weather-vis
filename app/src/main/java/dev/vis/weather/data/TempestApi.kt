@@ -144,6 +144,14 @@ object TempestApi {
     }
 
     /**
+     * The single entry point for turning raw responses into a [Forecast], used by both the live fetch and the
+     * disk-cache read in [ForecastRepo]: [json] is the raw better_forecast response, [airJson] the raw
+     * Open-Meteo air response (null → no air data). Throws on a malformed response.
+     */
+    fun parseTempestForecast(json: String, airJson: String?, fetchedAt: Long, station: Station): Forecast =
+        parse(json, station, airJson?.let { WeatherApi.parseAir(it) }, fetchedAt)
+
+    /**
      * Builds a [Forecast] from a better_forecast response. [air] is the Open-Meteo air quality parsed by
      * [WeatherApi.parseAir]. No local correction, minutely nowcast or sea data. Throws on a malformed response.
      */

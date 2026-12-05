@@ -88,6 +88,11 @@ class Prefs(context: Context) {
         _settings.value = s
         // Cached station coordinates belong to one station; forget them when the ID changes.
         val stationChanged = sp.getString("tempest_station_id", "").orEmpty() != s.tempestStationId
+        // Cached Tempest forecasts came from the old station too.
+        if (stationChanged) {
+            val stale = cache.all.keys.filter { k -> TEMPEST_CACHE_PREFIXES.any { k.startsWith(it) } }
+            if (stale.isNotEmpty()) cache.edit { stale.forEach { remove(it) } }
+        }
         sp.edit {
             if (stationChanged) {
                 remove("tempest_station_lat")
@@ -203,5 +208,23 @@ class Prefs(context: Context) {
     fun loadCache(key: String): Triple<String, String?, Long>? {
         val f = cache.getString("f_$key", null) ?: return null
         return Triple(f, cache.getString("a_$key", null), cache.getLong("t_$key", 0L))
+    }
+
+    // ---- Tempest cache: raw better_forecast JSON + Open-Meteo air, kept apart from the Open-Meteo slots above
+    // so Tempest JSON never reaches the Open-Meteo parser.
+
+    fun saveTempestCache(key: String, forecast: String, air: String?, time: Long) = cache.edit {
+        putString("tf_$key", forecast)
+        putString("ta_$key", air)
+        putLong("tt_$key", time)
+    }
+
+    fun loadTempestCache(key: String): Triple<String, String?, Long>? {
+        val f = cache.getString("tf_$key", null) ?: return null
+        return Triple(f, cache.getString("ta_$key", null), cache.getLong("tt_$key", 0L))
+    }
+
+    private companion object {
+        val TEMPEST_CACHE_PREFIXES = listOf("tf_", "ta_", "tt_")
     }
 }

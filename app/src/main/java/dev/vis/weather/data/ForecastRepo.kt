@@ -27,6 +27,18 @@ object ForecastRepo {
     /** Parse the disk cache for [place] (no memory cache). */
     fun parseCache(context: Context, place: Place): Forecast? {
         val prefs = Prefs(context)
+        // Tempest places are only ever cached in the Tempest slots. Air is the raw cached air (no AirGradient
+        // override, which stays fetch-time only, like the Open-Meteo cache). Any failure falls through.
+        if (prefs.settings.value.tempestEnabled) {
+            val t = prefs.loadTempestCache(place.key)
+            val lat = prefs.tempestStationLat
+            val lon = prefs.tempestStationLon
+            if (t != null && lat.isFinite() && lon.isFinite()) {
+                val station = TempestApi.Station(lat, lon, prefs.tempestStationElevation)
+                runCatching { TempestApi.parseTempestForecast(t.first, t.second, t.third, station) }
+                    .getOrNull()?.let { return it }
+            }
+        }
         val c = prefs.loadCache(place.key) ?: return null
         val (marine, metar) = prefs.loadExtras(place.key)
         return runCatching {
@@ -56,10 +68,12 @@ object ForecastRepo {
         val nearHome = station != null &&
             Observations.distanceKm(station.lat, station.lon, place.lat, place.lon) <= TempestApi.RADIUS_KM
 
-        // Personal weather station near home: Tempest replaces Open-Meteo weather (not air). Not written to the
-        // disk cache, which stays Open-Meteo-shaped; any failure falls through to the normal pipeline below.
+        // Personal weather station near home: Tempest replaces Open-Meteo weather (not air). Cached in its own
+        // Tempest slots (the Open-Meteo slots stay Open-Meteo-shaped); any failure falls through to the normal
+        // pipeline below.
         if (nearHome && station != null && settings.tempestEnabled) {
-            fetchTempest(settings, place, station)?.let { f ->
+            fetchTempest(settings, place, station)?.let { (f, tJson, aJson) ->
+                withContext(Dispatchers.IO) { prefs.saveTempestCache(place.key, tJson, aJson, f.fetchedAt) }
                 val out = withAirGradient(settings, f, nearHome)
                 memory[place.key] = out
                 return out
@@ -115,17 +129,23 @@ object ForecastRepo {
         }
     }
 
-    /** Tempest forecast + Open-Meteo air, or null on any failure (logged without the token). */
-    private suspend fun fetchTempest(settings: Settings, place: Place, station: TempestApi.Station): Forecast? = try {
+    /**
+     * Tempest forecast + Open-Meteo air, with the raw Tempest and air JSON it was built from (for the disk cache),
+     * or null on any failure (logged without the token).
+     */
+    private suspend fun fetchTempest(
+        settings: Settings,
+        place: Place,
+        station: TempestApi.Station,
+    ): Triple<Forecast, String, String?>? = try {
         val (tJson, aJson) = coroutineScope {
             val t = async { TempestApi.forecastJson(settings.tempestToken, settings.tempestStationId) }
             val a = async { WeatherApi.airJson(place.lat, place.lon) }
             t.await() to a.await()
         }
         val now = System.currentTimeMillis()
-        withContext(Dispatchers.Default) {
-            TempestApi.parse(tJson, station, aJson?.let { WeatherApi.parseAir(it) }, now)
-        }
+        val f = withContext(Dispatchers.Default) { TempestApi.parseTempestForecast(tJson, aJson, now, station) }
+        Triple(f, tJson, aJson)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
